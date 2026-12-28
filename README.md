@@ -1,195 +1,182 @@
-# Подкидной дурак — Browser + Android
+# Подкидной дурак — онлайн
 
-Проект состоит из трёх частей:
+Real-time multiplayer browser game of Durak, built with JavaScript, Node.js and WebSockets.
 
-- `web/` — браузерный интерфейс на HTML, CSS и JavaScript;
-- `server/` — игровой сервер Node.js и WebSocket, который хранит комнаты и проверяет ходы;
-- `android/` — Android-приложение на Kotlin и Jetpack Compose.
+**Live demo:** https://durak-web-6bui.onrender.com/
 
-Браузер и Android используют один сервер и могут играть в одной комнате.
+## Features
 
-## Возможности первой версии
+- **Online multiplayer:** play with 2–6 players.
+- **Room system:** create a room and invite other players using a room code.
+- **Real-time gameplay:** game state is synchronized between all players through WebSockets.
+- **36-card deck:** cards from 6 to Ace in four suits.
+- **Custom card illustrations:** individual SVG card faces and card back.
+- **Game rules:** attacking, defending, throwing in cards, beating cards and picking up cards.
+- **Trump suit:** determined at the beginning of each game.
+- **Player reconnection:** reconnect to an existing room after refreshing the page, while the server is still running.
+- **Room chat:** exchange messages with other players.
+- **Responsive interface:** designed for desktop and mobile browsers.
+- **Server-side validation:** game actions are validated by the server. Opponents' cards are never sent to other players.
 
-- Комнаты на 2–6 игроков: создать комнату, поделиться шестизначным кодом, присоединиться.
-- Одна общая партия для браузера и Android.
-- Колода 36 карт: от шестёрок до тузов, четыре масти.
-- Полная локальная колода из 36 иллюстрированных карт в стиле «Атласной» колоды: числовые карты с крупными фигурными мастями, русские индексы В/Д/К/Т и двусторонние портреты фигур.
-- Выбор козыря и первого атакующего по младшему козырю среди карт игроков.
-- Атака, отбой старшей картой той же масти или козырем, подкидывание карт совпадающего достоинства.
-- Кнопки «Бито» и «Беру».
-- Добор до шести карт: атакующие добирают по очереди, защищающийся — последним.
-- Повторное подключение к комнате после перезапуска страницы или повторного открытия приложения (пока сервер не перезапущен).
-- Карты соперников не передаются клиенту: клиент получает только количество карт на руках.
-- Адаптивный стол для узкого экрана и широкого браузера.
+## Technology stack
 
-### Игровые правила, принятые в этой версии
+| Component | Technology |
+|---|---|
+| Frontend | HTML, CSS, JavaScript |
+| Backend | Node.js |
+| Communication | WebSocket |
+| Card graphics | SVG |
+| Testing | Node.js test runner |
 
-1. Раздаётся по шесть карт. Первый ходит игрок с младшим козырем среди карт на руках.
-2. Защищающийся находится следующим активным игроком по кругу.
-3. Карту можно побить старшей картой той же масти или любым козырем. Козырь бьётся только старшим козырем.
-4. Подкидывать могут все игроки, кроме защищающегося. Подкинуть можно только достоинство, уже лежащее на столе.
-5. На столе может быть не более шести атакующих карт и не более карт, чем было у защищающегося в начале раунда.
-6. Если защищающийся отбился, следующий ход делает он. Если он забрал карты, ходит следующий активный игрок после него.
-7. После раунда игроки добирают карты до шести, пока в колоде остаются карты. Карта козыря из-под колоды добирается последней.
-8. Когда колода закончилась, игрок, первым избавившийся от всех карт, выходит из игры. Последний игрок с картами проигрывает.
+No frontend framework or external npm dependencies are required for the game server.
 
-**Режим на шесть игроков:** все 36 карт раздаются по шесть, поэтому добора из колоды не будет. Козырная масть всё равно определяется нижней картой перемешанной колоды.
+## Project structure
 
-## 1. Запуск сервера и браузерной версии
+```text
+durak_web/
+├── server/
+│   ├── package.json
+│   ├── src/
+│   │   ├── index.js
+│   │   ├── game.js
+│   │   └── websocket.js
+│   └── test/
+│       └── game.test.js
+│
+├── web/
+│   ├── index.html
+│   ├── favicon.ico
+│   ├── assets/
+│   │   └── cards/
+│   ├── src/
+│   │   ├── main.js
+│   │   ├── cards.js
+│   │   └── style.css
+│   └── test/
+│
+├── tools/
+│   ├── generate_cards.py
+│   └── requirements.txt
+│
+├── .gitignore
+├── start-server.sh
+├── start-server.bat
+└── README.md
+```
 
-Требуется Node.js 20 или новее. Внешние npm-пакеты для сервера не нужны.
+## Requirements
 
-Linux:
+- Node.js 20 or newer.
+- A modern web browser.
+
+## Run locally
+
+Clone the repository:
+
+```bash
+git clone https://github.com/vms2020/durak_web.git
+cd durak_web
+```
+
+Start the server:
+
+**Linux:**
 
 ```bash
 cd server
 node src/index.js
 ```
 
-Если порт 8080 занят:
+**Windows PowerShell:**
+
+```powershell
+cd server
+node src/index.js
+```
+
+The server listens on port `8080` by default.
+
+To use a different port on Linux:
 
 ```bash
 PORT=8765 node src/index.js
 ```
 
-Windows PowerShell:
-
-```powershell
-cd server
-$env:PORT = 8080
-node src/index.js
-```
-
-Откройте в браузере:
+Open the game in your browser:
 
 ```text
 http://localhost:8080
 ```
 
-Отдельная страница предпросмотра всех 36 карт:
+The Node.js server serves the browser application and handles WebSocket connections.
 
-```text
-http://localhost:8080/cards-preview.html
-```
+## Game rules
 
-Проверка сервера:
+This project implements the Russian-style throw-in Durak card game.
 
-```text
-http://localhost:8080/health
-```
+- 2–6 players.
+- A 36-card deck, from 6 to Ace.
+- Each player receives six cards.
+- The player holding the lowest trump card starts the game.
+- An attacking card can be beaten by a higher card of the same suit or by a trump card.
+- A trump card can only be beaten by a higher trump card.
+- Other players may throw in cards matching ranks already on the table.
+- The defending player can either beat all attacking cards or take them.
+- Players draw cards from the deck after a round until they have six cards, while cards remain in the deck.
+- The last player holding cards when the deck is empty loses.
 
-Сервер одновременно отдаёт браузерный интерфейс и принимает WebSocket-подключения.
+## Game state and reconnecting
 
-## 2. Игра по локальной сети
+The server is authoritative: it maintains the game state and validates player actions.
 
-Чтобы подключить другие компьютеры и телефоны к серверу:
+Player hands are private. Other players receive only the number of cards in each opponent's hand.
 
-1. Узнайте локальный IP компьютера, где запущен сервер (например, `192.168.1.20`).
-2. Разрешите входящие подключения к выбранному порту в firewall.
-3. На другом компьютере откройте `http://192.168.1.20:8080`.
-4. На Android-устройстве укажите адрес WebSocket `ws://192.168.1.20:8080`.
+Room state, chat messages and active games are stored in server memory. They are not persisted to disk or a database.
 
-При открытии браузерной версии с адреса сервера поле WebSocket заполняется автоматически.
+**Important:** restarting the server clears all rooms and unfinished games. Reconnection is possible only while the corresponding room still exists on the running server.
 
-Для эмулятора Android Studio используется адрес `ws://10.0.2.2:8080` — он ведёт на компьютер-хост. На физическом телефоне `10.0.2.2` не подходит: укажите LAN-IP компьютера.
+## Testing
 
-## 3. Сборка Android-приложения
-
-Откройте папку `android/` в Android Studio или выполните в терминале:
-
-```bash
-cd android
-./gradlew :app:assembleDebug
-```
-
-Для Windows:
-
-```bat
-cd android
-gradlew.bat :app:assembleDebug
-```
-
-APK будет создан здесь:
-
-```text
-android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-Требуется JDK 17 и Android SDK API 36. Скрипт `gradlew` скачивает Gradle 9.9.3 при первом запуске. Android Gradle Plugin закреплён на 9.6.0; в его таблице совместимости указаны Gradle 9.9.3 и JDK 17. Проект использует Compose BOM 2026.12.00. См. [таблицу совместимости AGP](https://developer.android.com/build/releases/agp-9-6-0-release-notes) и [Compose BOM](https://developer.android.com/develop/ui/compose/bom).
-
-## 4. Размещение в интернете
-
-Для игры через интернет сервер нужно разместить на VPS/облачном хостинге с постоянным процессом Node.js. Перед публичным запуском рекомендуется поставить reverse proxy с HTTPS/WSS (например, Nginx или Caddy), ограничить доступ к порту Node.js и настроить резервное копирование/мониторинг.
-
-Текущая версия хранит комнаты только в памяти процесса. После перезапуска сервера комнаты и незавершённые партии теряются. Для полноценного публичного сервиса стоит добавить постоянное хранилище, очистку неактивных комнат, лимиты подключений, систему жалоб/блокировок и обработку длительного отсутствия игрока.
-
-## 5. Иллюстрации карт
-
-В `web/assets/cards/` лежат 36 отдельных SVG-лиц карт и SVG-рубашка. Браузер использует SVG напрямую. Android использует соответствующие PNG-файлы из `android/app/src/main/res/drawable-nodpi/`.
-
-Изображения нарисованы как редактируемые векторные файлы по мотивам предоставленных образцов «Атласной» колоды. Исходные образцы Дмитрия Фомина — [7 пик](https://commons.wikimedia.org/wiki/File:Atlas_deck_7_of_spades.svg) и [валет червей](https://commons.wikimedia.org/wiki/File:Atlas_deck_jack_of_hearts.svg) — опубликованы под CC0 1.0. В проект включены новые SVG-иллюстрации, а не копии исходных файлов.
-
-Чтобы изменить оформление и пересоздать Android PNG из SVG:
-
-```bash
-python -m pip install -r tools/requirements.txt
-python tools/generate_cards.py
-```
-
-Генератор находится в `tools/generate_cards.py`.
-
-## 6. Проверки
-
-Проверка серверной логики:
+Run server tests:
 
 ```bash
 cd server
 node --test
 ```
 
-Проверка браузерного кода и набора карт:
+Run browser-side checks:
 
 ```bash
 cd web
 npm run check
 ```
 
-Тесты проверяют раздачу, атаку, подкидывание, отбой, взятие карт, скрытие чужих рук, режим на шесть игроков, наличие всех 36 SVG и соответствие русских индексов достоинствам.
+## Deployment
 
-## Структура проекта
+The application can be deployed as a Node.js Web Service on [Render](https://render.com/).
 
-```text
- durak-online/
- ├── README.md
- ├── server/
- │   ├── package.json
- │   ├── src/
- │   │   ├── game.js
- │   │   ├── index.js
- │   │   └── websocket.js
- │   └── test/
- │       └── game.test.js
- ├── web/
- │   ├── index.html
- │   ├── assets/cards/       # 36 SVG-карт + рубашка
- │   ├── src/
- │   │   ├── cards.js        # сопоставление достоинств и файлов карт
- │   │   ├── main.js
- │   │   └── style.css
- │   └── test/
- │       └── cards.test.js
- ├── tools/
- │   ├── generate_cards.py  # SVG и Android PNG из одного набора
- │   └── requirements.txt
- └── android/
-     ├── build.gradle.kts
-     ├── settings.gradle.kts
-     ├── gradle.properties
-     └── app/
-         └── src/main/
-             ├── AndroidManifest.xml
-             ├── res/drawable-nodpi/ # PNG-лица всех 36 карт и рубашка
-             └── java/com/example/durak/
-                 ├── MainActivity.kt
-                 └── GameSocketClient.kt
-```
+Recommended configuration:
+
+| Setting | Value |
+|---|---|
+| Runtime | Node |
+| Build command | `npm install` (if required by the configured service) |
+| Start command | `node server/src/index.js` |
+| Environment | `PORT` provided by the hosting platform |
+
+The server serves both the browser application and WebSocket connections from the same origin.
+
+For production use, configure HTTPS and WSS through the hosting provider.
+
+## Limitations
+
+- Game rooms exist only in server memory.
+- Restarting the server removes all active rooms and games.
+- There is no persistent user account system.
+- There is no database for chat history or game history.
+- Players can reconnect only while their room remains available on the server.
+
+## License
+
+No license has been specified yet.
+
