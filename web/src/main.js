@@ -344,11 +344,16 @@ function renderGame() {
         ${game.phase === 'attack' && isAttacker ? '<button class="primary attack-action" type="button" disabled>Атаковать выбранной картой</button>' : ''}
         ${game.phase === 'defense' && isDefender ? '<button class="danger take-action" type="button">Беру</button>' : ''}
         ${game.phase === 'defense' && !isDefender ? `<button class="primary throw-action" type="button" disabled>Подкинуть выбранную</button><button class="secondary done-action" type="button" ${allDefended ? '' : 'disabled'}>Бито</button>` : ''}
-        <button class="secondary leave-room" type="button">Покинуть игру</button>
+<!--        <button class="secondary leave-room" type="button">Покинуть игру</button>-->
       </div>`;
 
   app.innerHTML = `<main class="game-screen">
-    <header class="game-header"><div class="mini-brand"><span>♠</span><b>Подкидной дурак</b></div><div class="room-chip">Комната <strong>${state.roomCode}</strong></div><button class="icon-button copy-code" type="button" aria-label="Копировать код">⧉</button></header>
+    <header class="game-header">
+    <div class="mini-brand"><span>♠</span><b>Подкидной дурак</b></div>
+    <button class="icon-button leave-room" type="button">[→</button><!--button>Покинуть игру</button-->
+    <div class="room-chip">Комната <strong>${state.roomCode}</strong></div>
+    <button class="icon-button copy-code" type="button" aria-label="Копировать код">⧉</button>
+    </header>
     <div class="game-content">
     <section class="table-layout">
       <div class="opponents">${playerMarkup}</div>
