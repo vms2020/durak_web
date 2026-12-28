@@ -183,6 +183,83 @@ function finishRound(game, players, tookCards) {
   void oldAttackerId;
 }
 
+export function removePlayerFromGame(game, players, playerId) {
+  const playerIndex = players.findIndex((player) => player.id === playerId);
+  if (playerIndex < 0) return false;
+
+  const departingPlayer = players[playerIndex];
+
+  if (game && game.phase !== 'finished') {
+    // Cancel the unfinished trick. Cards played by players who stay are
+    // returned to their hands; the departing player's cards leave with them.
+    for (const pair of game.table) {
+      if (pair.by !== playerId) {
+        const attacker = playerById(players, pair.by);
+        if (attacker) attacker.hand.push(pair.attack);
+      }
+      if (pair.defense && pair.defendedBy !== playerId) {
+        const defender = playerById(players, pair.defendedBy);
+        if (defender) defender.hand.push(pair.defense);
+      }
+    }
+    game.table = [];
+  }
+
+  players.splice(playerIndex, 1);
+  if (!game || game.phase === 'finished' || players.length === 0) {
+    if (game?.phase === 'finished') {
+      game.winnerIds = game.winnerIds.filter((id) => id !== playerId);
+      if (game.durakId === playerId) game.durakId = null;
+      game.draw = players.length === 0;
+    }
+    return true;
+  }
+
+  if (players.length === 1) {
+    const winner = players[0];
+    game.phase = 'finished';
+    game.attackerId = null;
+    game.defenderId = null;
+    game.roundFirstAttackerId = null;
+    game.durakId = null;
+    game.winnerIds = [winner.id];
+    game.draw = false;
+    game.message = `${departingPlayer.name} покинул игру. ${winner.name} победил`;
+    return true;
+  }
+
+  if (concludeIfFinished(game, players)) return true;
+
+  let nextAttackerId = null;
+  for (let offset = 0; offset < players.length; offset += 1) {
+    const candidate = players[(playerIndex + offset) % players.length];
+    if (candidate && !isOut(game, candidate)) {
+      nextAttackerId = candidate.id;
+      break;
+    }
+  }
+  const nextDefenderId = nextAttackerId
+    ? nextActivePlayerId(game, players, nextAttackerId)
+    : null;
+
+  if (!nextAttackerId || !nextDefenderId) {
+    game.phase = 'finished';
+    game.draw = true;
+    game.durakId = null;
+    game.winnerIds = [];
+    game.message = 'Ничья: невозможно продолжить игру';
+    return true;
+  }
+
+  game.phase = 'attack';
+  game.attackerId = nextAttackerId;
+  game.defenderId = nextDefenderId;
+  game.roundFirstAttackerId = nextAttackerId;
+  game.attackLimit = Math.min(6, playerById(players, nextDefenderId).hand.length);
+  game.message = `${departingPlayer.name} покинул игру. ${playerById(players, nextAttackerId).name} начинает новую атаку`;
+  return true;
+}
+
 export function applyAction(game, players, playerId, action) {
   const player = playerById(players, playerId);
   if (!player) throw new Error('Игрок не найден в комнате');

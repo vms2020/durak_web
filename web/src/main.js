@@ -247,6 +247,16 @@ function bindChatPanel(draft = '') {
   scrollChatToBottom();
 }
 
+function leaveRoom() {
+  if (!send({ type: 'leave' })) return;
+  localStorage.removeItem('durak-session');
+  clearTimeout(reconnectTimer);
+  state = null;
+  selectedCardId = null;
+  socket?.close(1000, 'Player left the room');
+  renderEntry();
+}
+
 function renderLobby() {
   const chatDraft = app.querySelector('.chat-form textarea')?.value ?? '';
   app.innerHTML = `<main class="lobby-screen">
@@ -270,12 +280,7 @@ function renderLobby() {
     catch { showNotice(`Код комнаты: ${state.roomCode}`); }
   });
   app.querySelector('.start-game')?.addEventListener('click', () => send({ type: 'start' }));
-  app.querySelector('.leave-room')?.addEventListener('click', () => {
-    localStorage.removeItem('durak-session');
-    state = null;
-    socket?.close();
-    renderEntry();
-  });
+  app.querySelector('.leave-room')?.addEventListener('click', leaveRoom);
 }
 
 function renderEntry() {
@@ -339,6 +344,7 @@ function renderGame() {
         ${game.phase === 'attack' && isAttacker ? '<button class="primary attack-action" type="button" disabled>Атаковать выбранной картой</button>' : ''}
         ${game.phase === 'defense' && isDefender ? '<button class="danger take-action" type="button">Беру</button>' : ''}
         ${game.phase === 'defense' && !isDefender ? `<button class="primary throw-action" type="button" disabled>Подкинуть выбранную</button><button class="secondary done-action" type="button" ${allDefended ? '' : 'disabled'}>Бито</button>` : ''}
+        <button class="secondary leave-room" type="button">Покинуть игру</button>
       </div>`;
 
   app.innerHTML = `<main class="game-screen">
@@ -389,12 +395,7 @@ function renderGame() {
     try { await navigator.clipboard.writeText(state.roomCode); showNotice('Код скопирован'); }
     catch { showNotice(`Код комнаты: ${state.roomCode}`); }
   });
-  app.querySelector('.leave-room')?.addEventListener('click', () => {
-    localStorage.removeItem('durak-session');
-    state = null;
-    socket?.close();
-    renderEntry();
-  });
+  app.querySelector('.leave-room')?.addEventListener('click', leaveRoom);
 
   const attackButton = app.querySelector('.attack-action, .throw-action');
   if (attackButton) attackButton.disabled = !selectedCardId;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyAction, createGame, publicState } from '../src/game.js';
+import { applyAction, createGame, publicState, removePlayerFromGame } from '../src/game.js';
 
 function players(count = 2) {
   return Array.from({ length: count }, (_, index) => ({
@@ -166,4 +166,64 @@ test('a player can throw in a matching rank and the defender remains excluded', 
   assert.equal(game.table.length, 2);
   assert.throws(() => applyAction(game, seats, defender.id, { type: 'throw', cardId: '8-♦' }));
   assert.throws(() => applyAction(game, seats, thrower.id, { type: 'throw', cardId: '9-♣' }));
+});
+
+
+test('leaving during a trick removes the player and returns other players’ played cards', () => {
+  const seats = players(3);
+  const game = createGame(seats);
+  game.deck = [];
+  const attacker = seats.find((player) => player.id === game.attackerId);
+  const defender = seats.find((player) => player.id === game.defenderId);
+  const thrower = seats.find((player) => player.id !== attacker.id && player.id !== defender.id);
+  const attackCard = { id: '6-♠', rank: '6', value: 6, suit: '♠' };
+  const defenseCard = { id: '7-♠', rank: '7', value: 7, suit: '♠' };
+  attacker.hand = [attackCard];
+  defender.hand = [defenseCard];
+  thrower.hand = [{ id: '8-♥', rank: '8', value: 8, suit: '♥' }];
+  game.table = [{ id: 'pair-1', by: attacker.id, attack: attackCard, defense: defenseCard, defendedBy: defender.id }];
+  game.phase = 'defense';
+
+  assert.equal(removePlayerFromGame(game, seats, attacker.id), true);
+  assert.equal(seats.some((player) => player.id === attacker.id), false);
+  assert.equal(game.table.length, 0);
+  assert.ok(defender.hand.some((card) => card.id === defenseCard.id));
+  assert.equal(game.phase, 'attack');
+  assert.equal(game.attackerId, defender.id);
+  assert.equal(game.defenderId, thrower.id);
+});
+
+test('leaving as defender returns attack cards to their remaining owners', () => {
+  const seats = players(3);
+  const game = createGame(seats);
+  game.deck = [];
+  const attacker = seats.find((player) => player.id === game.attackerId);
+  const defender = seats.find((player) => player.id === game.defenderId);
+  const thrower = seats.find((player) => player.id !== attacker.id && player.id !== defender.id);
+  const attackCard = { id: '9-♦', rank: '9', value: 9, suit: '♦' };
+  attacker.hand = [];
+  defender.hand = [{ id: '6-♣', rank: '6', value: 6, suit: '♣' }];
+  game.table = [{ id: 'pair-2', by: attacker.id, attack: attackCard, defense: null, defendedBy: null }];
+  game.phase = 'defense';
+
+  removePlayerFromGame(game, seats, defender.id);
+  assert.equal(game.table.length, 0);
+  assert.ok(attacker.hand.some((card) => card.id === attackCard.id));
+  assert.equal(game.phase, 'attack');
+  assert.equal(game.attackerId, thrower.id);
+  assert.equal(game.defenderId, attacker.id);
+});
+
+test('the remaining player wins when everyone else leaves', () => {
+  const seats = players(2);
+  const game = createGame(seats);
+  const departing = seats[0];
+  const remaining = seats[1];
+
+  removePlayerFromGame(game, seats, departing.id);
+  assert.deepEqual(seats.map((player) => player.id), [remaining.id]);
+  assert.equal(game.phase, 'finished');
+  assert.equal(game.durakId, null);
+  assert.deepEqual(game.winnerIds, [remaining.id]);
+  assert.equal(game.draw, false);
 });

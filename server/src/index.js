@@ -4,7 +4,7 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { WebSocket, WebSocketServer } from './websocket.js';
-import { applyAction, createGame, publicState } from './game.js';
+import { applyAction, createGame, publicState, removePlayerFromGame } from './game.js';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const WEB_ROOT = resolve(fileURLToPath(new URL('../../web/', import.meta.url)));
@@ -173,6 +173,30 @@ function handleAction(socket, message) {
   broadcast(room);
 }
 
+function handleLeave(socket) {
+  const session = socket.session;
+  const room = rooms.get(session?.roomCode);
+  const player = room?.players.find((item) => item.id === session?.playerId);
+
+  if (!room || !player || player.socket !== socket) {
+    throw new Error('Вы не состоите в комнате');
+  }
+
+  if (room.stage === 'game' && room.game) {
+    removePlayerFromGame(room.game, room.players, player.id);
+  } else {
+    room.players = room.players.filter((item) => item.id !== player.id);
+  }
+
+  if (room.hostId === player.id) room.hostId = room.players[0]?.id ?? null;
+  socket.session = null;
+
+  if (room.players.length === 0) rooms.delete(room.code);
+  else broadcast(room);
+
+  socket.close(1000, 'Player left the room');
+}
+
 function handleKeepalive(socket) {
   const session = socket.session;
   if (!session) return;
@@ -233,6 +257,7 @@ wss.on('connection', (socket) => {
         case 'reconnect': handleReconnect(socket, message); break;
         case 'start': handleStart(socket); break;
         case 'action': handleAction(socket, message); break;
+        case 'leave': handleLeave(socket); break;
         case 'chat': handleChat(socket, message); break;
         case 'keepalive': handleKeepalive(socket); break;
         default: throw new Error('Неизвестная команда');
