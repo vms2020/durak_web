@@ -12,6 +12,9 @@ const defaultWsPort = location.port ? `:${location.port}` : (location.protocol =
 let serverUrl = localStorage.getItem('durak-server') || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}${defaultWsPort}`;
 let noticeTimer = null;
 
+let keepaliveTimer = null;
+const KEEPALIVE_INTERVAL_MS = 5 * 60 * 1000;
+
 const SUIT_RED = ['♥', '♦'];
 
 function escapeHtml(value) {
@@ -43,7 +46,28 @@ function send(payload) {
   return true;
 }
 
+function stopKeepalive() {
+  if (keepaliveTimer !== null) {
+    clearInterval(keepaliveTimer);
+    keepaliveTimer = null;
+  }
+}
+
+function startKeepalive(ws) {
+  stopKeepalive();
+
+  keepaliveTimer = setInterval(() => {
+    if (ws.readyState !== WebSocket.OPEN) {
+      stopKeepalive();
+      return;
+    }
+
+    ws.send(JSON.stringify({ type: 'keepalive' }));
+  }, KEEPALIVE_INTERVAL_MS);
+}
+
 function connect(command) {
+  stopKeepalive();
   pendingCommand = command;
   serverUrl = document.querySelector('#server-url')?.value.trim() || serverUrl;
   localStorage.setItem('durak-server', serverUrl);
@@ -61,6 +85,7 @@ function connect(command) {
       send(pendingCommand);
       pendingCommand = null;
     }
+    startKeepalive(ws);
   }, { once: true });
   ws.addEventListener('message', (event) => {
     let message;
@@ -84,9 +109,13 @@ function connect(command) {
       render();
     } else if (message.type === 'error') {
       showNotice(message.message, 'error');
+    } else if (message.type === 'keepalive-ack') {
+    // Подтверждение получения keepalive.
+      console.log(`keepalive-ack: ${new Date().toISOString()}`);
     }
   });
   ws.addEventListener('close', (event) => {
+    if (socket === ws) stopKeepalive();
     if (socket === ws && event.code !== 4001 && localStorage.getItem('durak-session')) {
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(reconnect, 1800);

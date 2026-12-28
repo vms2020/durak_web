@@ -173,6 +173,20 @@ function handleAction(socket, message) {
   broadcast(room);
 }
 
+function handleKeepalive(socket) {
+  const session = socket.session;
+  if (!session) return;
+
+  const room = rooms.get(session.roomCode);
+  const player = room?.players.find(
+      (item) => item.id === session.playerId
+  );
+
+  if (player?.socket === socket) {
+    send(socket, { type: 'keepalive-ack' });
+  }
+}
+
 function handleChat(socket, message) {
   const session = socket.session;
   const room = rooms.get(session?.roomCode);
@@ -220,6 +234,7 @@ wss.on('connection', (socket) => {
         case 'start': handleStart(socket); break;
         case 'action': handleAction(socket, message); break;
         case 'chat': handleChat(socket, message); break;
+        case 'keepalive': handleKeepalive(socket); break;
         default: throw new Error('Неизвестная команда');
       }
     } catch (error) {
