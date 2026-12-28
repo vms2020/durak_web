@@ -6,3 +6,4 @@ local.properties
 build/
 android/app/build/
 *.iml
+/android/
