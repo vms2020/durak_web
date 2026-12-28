@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="540" viewBox="0 0 360 540" role="img" aria-label="Рубашка карты">
+      <rect width="360" height="540" rx="24" fill="#fff"/>
+      <rect x="9" y="9" width="342" height="522" rx="17" fill="#bd2948" stroke="#f4e6e8" stroke-width="7"/>
+      <rect x="22" y="22" width="316" height="496" rx="10" fill="none" stroke="#f8dce1" stroke-width="2"/>
+      <defs>
+        <pattern id="weave" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <path d="M0 0 V12 M6 0 V12" stroke="#f7cbd3" stroke-width="1.4" opacity=".9"/>
+          <path d="M0 3 H12 M0 9 H12" stroke="#7e1730" stroke-width="1" opacity=".55"/>
+        </pattern>
+        <pattern id="cross" width="34" height="34" patternUnits="userSpaceOnUse">
+          <path d="M17 1 L33 17 L17 33 L1 17Z" fill="none" stroke="#f8dce1" stroke-width="1.2"/>
+          <circle cx="17" cy="17" r="4" fill="#f8dce1"/>
+        </pattern>
+      </defs>
+      <rect x="29" y="29" width="302" height="482" rx="5" fill="url(#weave)"/>
+      <rect x="43" y="43" width="274" height="454" fill="url(#cross)" opacity=".8"/>
+      <g transform="translate(180 270)" fill="none" stroke="#ffe8ed" stroke-width="3">
+        <path d="M0 -120 C35 -60 78 -35 120 0 C78 35 35 60 0 120 C-35 60 -78 35 -120 0 C-78 -35 -35 -60 0 -120Z"/>
+        <path d="M0 -91 C27 -42 57 -25 91 0 C57 25 27 42 0 91 C-27 42 -57 25 -91 0 C-57 -25 -27 -42 0 -91Z"/>
+        <circle r="49"/><circle r="27"/><path d="M0 -48 V48 M-48 0 H48 M-34 -34 L34 34 M-34 34 L34 -34"/>
+      </g>
+      <g fill="#fce4e8" stroke="#8f1d37" stroke-width="1.4">
+        <path d="M180 76 L199 95 L180 114 L161 95Z"/><path d="M180 426 L199 445 L180 464 L161 445Z"/>
+        <path d="M74 270 L93 289 L74 308 L55 289Z"/><path d="M286 270 L305 289 L286 308 L267 289Z"/>
+      </g>
+    </svg>

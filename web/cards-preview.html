@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Колода «Атласная» — предпросмотр</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #173866; color: #f5f7fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; }
+    h1 { margin: 0 0 6px; font-size: clamp(22px, 4vw, 32px); }
+    p { margin: 0 0 24px; color: #bbcee7; }
+    h2 { margin: 25px 0 13px; font-size: 17px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; max-width: 1100px; }
+    figure { margin: 0; min-width: 0; text-align: center; }
+    img { width: 100%; max-width: 125px; aspect-ratio: 2 / 3; object-fit: contain; border-radius: 9px; box-shadow: 0 5px 16px #06172f66; background: #fff; }
+    figcaption { margin-top: 6px; font-size: 12px; color: #d8e4f4; }
+    .back { margin-top: 12px; }
+    @media (max-width: 540px) { body { padding: 16px; } .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; } }
+  </style>
+</head>
+<body>
+  <h1>Колода «Атласная»</h1>
+  <p>Предпросмотр 36 SVG-карт и рубашки, используемых браузерной и Android-версиями.</p>
+  <h2>Пики</h2><div class="grid" id="spades"></div>
+  <h2>Черви</h2><div class="grid" id="hearts"></div>
+  <h2>Бубны</h2><div class="grid" id="diamonds"></div>
+  <h2>Трефы</h2><div class="grid" id="clubs"></div>
+  <h2>Рубашка</h2><img class="back" src="/assets/cards/back.svg" alt="Рубашка карты">
+  <script>
+    const suits = [
+      ['spades', '♠'], ['hearts', '♥'], ['diamonds', '♦'], ['clubs', '♣'],
+    ];
+    const ranks = [
+      ['6', '6'], ['7', '7'], ['8', '8'], ['9', '9'], ['10', '10'],
+      ['jack', 'Валет'], ['queen', 'Дама'], ['king', 'Король'], ['ace', 'Туз'],
+    ];
+    for (const [suit, symbol] of suits) {
+      const grid = document.getElementById(suit);
+      for (const [rank, label] of ranks) {
+        const figure = document.createElement('figure');
+        const image = document.createElement('img');
+        image.src = `/assets/cards/${rank}_${suit}.svg`;
+        image.alt = `${label} ${symbol}`;
+        image.loading = 'lazy';
+        const caption = document.createElement('figcaption');
+        caption.textContent = `${label} ${symbol}`;
+        figure.append(image, caption);
+        grid.append(figure);
+      }
+    }
+  </script>
+</body>
+</html>
