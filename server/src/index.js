@@ -51,6 +51,8 @@ const server = createServer(async (request, response) => {
 const wss = new WebSocketServer({ server });
 const rooms = new Map();
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CHAT_HISTORY_LIMIT = 100;
+const CHAT_MESSAGE_MAX_LENGTH = 500;
 
 function roomCode() {
   let code;
@@ -89,6 +91,7 @@ function attachPlayer(socket, room, player) {
     playerId: player.id,
     token: player.token,
   });
+  send(socket, { type: 'chat-history', messages: room.chat });
   broadcast(room);
 }
 
@@ -114,6 +117,7 @@ function handleCreate(socket, message) {
     stage: 'lobby',
     players: [player],
     game: null,
+    chat: [],
   };
   rooms.set(room.code, room);
   attachPlayer(socket, room, player);
@@ -169,6 +173,41 @@ function handleAction(socket, message) {
   broadcast(room);
 }
 
+function handleChat(socket, message) {
+  const session = socket.session;
+  const room = rooms.get(session?.roomCode);
+  const player = room?.players.find((item) => item.id === session?.playerId);
+
+  if (!room || !player || player.socket !== socket) {
+    throw new Error('Сначала войдите в комнату');
+  }
+
+  const text = String(message.text ?? '').trim();
+  if (!text) throw new Error('Сообщение не должно быть пустым');
+  if (text.length > CHAT_MESSAGE_MAX_LENGTH) {
+    throw new Error(`Сообщение не должно превышать ${CHAT_MESSAGE_MAX_LENGTH} символов`);
+  }
+
+  const chatMessage = {
+    id: randomUUID(),
+    playerId: player.id,
+    playerName: player.name,
+    text,
+    sentAt: Date.now(),
+  };
+
+  room.chat.push(chatMessage);
+  if (room.chat.length > CHAT_HISTORY_LIMIT) {
+    room.chat.splice(0, room.chat.length - CHAT_HISTORY_LIMIT);
+  }
+
+  for (const roomPlayer of room.players) {
+    if (roomPlayer.socket?.readyState === WebSocket.OPEN) {
+      send(roomPlayer.socket, { type: 'chat-message', message: chatMessage });
+    }
+  }
+}
+
 wss.on('connection', (socket) => {
   socket.on('message', (raw) => {
     let message;
@@ -180,6 +219,7 @@ wss.on('connection', (socket) => {
         case 'reconnect': handleReconnect(socket, message); break;
         case 'start': handleStart(socket); break;
         case 'action': handleAction(socket, message); break;
+        case 'chat': handleChat(socket, message); break;
         default: throw new Error('Неизвестная команда');
       }
     } catch (error) {

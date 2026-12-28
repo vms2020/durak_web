@@ -1,4 +1,3 @@
-
 import { buildPipRows, cardAssetName, displayCardRank } from './cards.js';
 
 const app = document.querySelector('#app');
@@ -8,6 +7,7 @@ let state = null;
 let selectedCardId = null;
 let pendingCommand = null;
 let reconnectTimer = null;
+let chatMessages = [];
 const defaultWsPort = location.port ? `:${location.port}` : (location.protocol === 'https:' ? '' : ':8080');
 let serverUrl = localStorage.getItem('durak-server') || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}${defaultWsPort}`;
 let noticeTimer = null;
@@ -37,9 +37,10 @@ function showNotice(message, kind = 'info') {
 function send(payload) {
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     showNotice('Нет соединения с сервером', 'error');
-    return;
+    return false;
   }
   socket.send(JSON.stringify(payload));
+  return true;
 }
 
 function connect(command) {
@@ -65,12 +66,18 @@ function connect(command) {
     let message;
     try { message = JSON.parse(event.data); } catch { return; }
     if (message.type === 'joined') {
+      chatMessages = [];
       localStorage.setItem('durak-session', JSON.stringify({
         roomCode: message.roomCode,
         playerId: message.playerId,
         token: message.token,
       }));
       showNotice(`Вы в комнате ${message.roomCode}`);
+    } else if (message.type === 'chat-history') {
+      chatMessages = Array.isArray(message.messages) ? message.messages.slice(-100) : [];
+      if (state) render();
+    } else if (message.type === 'chat-message') {
+      appendChatMessage(message.message);
     } else if (message.type === 'state') {
       state = message.state;
       selectedCardId = null;
@@ -127,20 +134,108 @@ function playerBadge(player, role = '') {
   </div>`;
 }
 
+
+function formatChatTime(value) {
+  const date = new Date(Number(value));
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+
+function chatMessageMarkup(message) {
+  const own = message.playerId === state?.you;
+  return `<article class="chat-message${own ? ' own' : ''}">
+    <div class="chat-message-head">
+      <strong>${escapeHtml(message.playerName)}</strong>
+      <time>${escapeHtml(formatChatTime(message.sentAt))}</time>
+    </div>
+    <p>${escapeHtml(message.text)}</p>
+  </article>`;
+}
+
+function renderChatPanel() {
+  const messages = chatMessages.length
+      ? chatMessages.map(chatMessageMarkup).join('')
+      : '<p class="chat-empty">Сообщений пока нет. Напишите первым.</p>';
+
+  return `<aside class="room-chat" aria-label="Чат комнаты">
+    <header class="room-chat-header">
+      <div><h2>Чат комнаты</h2><p>Сообщения видны всем участникам</p></div>
+      <span class="chat-total">${chatMessages.length}</span>
+    </header>
+    <div class="chat-messages" aria-live="polite">${messages}</div>
+    <form class="chat-form">
+      <textarea name="message" rows="2" maxlength="500" placeholder="Написать сообщение…" aria-label="Текст сообщения" required></textarea>
+      <button class="primary" type="submit">Отправить</button>
+    </form>
+  </aside>`;
+}
+
+function scrollChatToBottom() {
+  const list = app.querySelector('.chat-messages');
+  if (list) list.scrollTop = list.scrollHeight;
+}
+
+function appendChatMessage(message) {
+  if (!message?.id || chatMessages.some((item) => item.id === message.id)) return;
+  chatMessages.push(message);
+  if (chatMessages.length > 100) chatMessages = chatMessages.slice(-100);
+
+  const list = app.querySelector('.chat-messages');
+  if (!list) return;
+
+  const previousScrollTop = list.scrollTop;
+  const wasAtBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 48;
+  list.innerHTML = chatMessages.map(chatMessageMarkup).join('');
+  const count = app.querySelector('.chat-total');
+  if (count) count.textContent = String(chatMessages.length);
+  if (wasAtBottom) scrollChatToBottom();
+  else list.scrollTop = previousScrollTop;
+}
+
+function bindChatPanel(draft = '') {
+  const form = app.querySelector('.chat-form');
+  const input = form?.querySelector('textarea');
+  if (!form || !input) return;
+  input.value = draft;
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    if (send({ type: 'chat', text })) {
+      input.value = '';
+      input.focus();
+    }
+  });
+
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  scrollChatToBottom();
+}
+
 function renderLobby() {
-  const you = state.players.find((player) => player.id === state.you);
+  const chatDraft = app.querySelector('.chat-form textarea')?.value ?? '';
   app.innerHTML = `<main class="lobby-screen">
     <header class="brand"><div class="brand-mark">♠</div><div><h1>Подкидной дурак</h1><p>Онлайн-стол на 2–6 игроков</p></div></header>
-    <section class="lobby-card">
-      <div class="room-line"><div><span class="eyebrow">КОМНАТА</span><div class="room-code">${state.roomCode}</div></div><button class="secondary copy-code" type="button">Копировать код</button></div>
-      <p class="lobby-help">Отправьте код друзьям. Они подключатся с браузера или Android-приложения.</p>
-      <div class="players-heading"><h2>Игроки</h2><span>${state.players.length} / ${state.capacity}</span></div>
-      <div class="lobby-players">${state.players.map((player) => playerBadge(player)).join('')}</div>
-      ${state.you === state.hostId ? `<button class="primary start-game" type="button" ${state.players.length < 2 ? 'disabled' : ''}>Начать игру</button>` : '<p class="waiting">Ожидаем, пока создатель комнаты начнёт игру…</p>'}
-      <button class="text-button leave-room" type="button">Выйти из комнаты</button>
-    </section>
+    <div class="lobby-content">
+      <section class="lobby-card">
+        <div class="room-line"><div><span class="eyebrow">КОМНАТА</span><div class="room-code">${state.roomCode}</div></div><button class="secondary copy-code" type="button">Копировать код</button></div>
+        <p class="lobby-help">Отправьте код друзьям. Они подключатся из браузера.</p>
+        <div class="players-heading"><h2>Игроки</h2><span>${state.players.length} / ${state.capacity}</span></div>
+        <div class="lobby-players">${state.players.map((player) => playerBadge(player)).join('')}</div>
+        ${state.you === state.hostId ? `<button class="primary start-game" type="button" ${state.players.length < 2 ? 'disabled' : ''}>Начать игру</button>` : '<p class="waiting">Ожидаем, пока создатель комнаты начнёт игру…</p>'}
+        <button class="text-button leave-room" type="button">Выйти из комнаты</button>
+      </section>
+      ${renderChatPanel()}
+    </div>
     <footer>Классические правила · Колода 36 карт · Козырь</footer>
   </main>`;
+  bindChatPanel(chatDraft);
   app.querySelector('.copy-code')?.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(state.roomCode); showNotice('Код скопирован'); }
     catch { showNotice(`Код комнаты: ${state.roomCode}`); }
@@ -191,6 +286,7 @@ function renderEntry() {
 }
 
 function renderGame() {
+  const chatDraft = app.querySelector('.chat-form textarea')?.value ?? '';
   const game = state.game;
   const you = state.players.find((player) => player.id === state.you);
   const isAttacker = game.attackerId === state.you;
@@ -209,8 +305,8 @@ function renderGame() {
     </div>`).join('') : '<div class="table-empty">Здесь появятся карты атаки и отбоя</div>';
   const handMarkup = game.hand.map((card) => cardMarkup(card, { selected: selectedCardId === card.id, selectable: true })).join('');
   const actionArea = game.phase === 'finished'
-    ? `<div class="finished-banner">${game.draw ? 'Ничья!' : game.durakId === state.you ? 'Вы — дурак в этой партии' : 'Вы победили!'}</div><button class="secondary leave-room" type="button">Выйти из комнаты</button>`
-    : `<div class="action-buttons">
+      ? `<div class="finished-banner">${game.draw ? 'Ничья!' : game.durakId === state.you ? 'Вы — дурак в этой партии' : 'Вы победили!'}</div><button class="secondary leave-room" type="button">Выйти из комнаты</button>`
+      : `<div class="action-buttons">
         ${game.phase === 'attack' && isAttacker ? '<button class="primary attack-action" type="button" disabled>Атаковать выбранной картой</button>' : ''}
         ${game.phase === 'defense' && isDefender ? '<button class="danger take-action" type="button">Беру</button>' : ''}
         ${game.phase === 'defense' && !isDefender ? `<button class="primary throw-action" type="button" disabled>Подкинуть выбранную</button><button class="secondary done-action" type="button" ${allDefended ? '' : 'disabled'}>Бито</button>` : ''}
@@ -218,6 +314,7 @@ function renderGame() {
 
   app.innerHTML = `<main class="game-screen">
     <header class="game-header"><div class="mini-brand"><span>♠</span><b>Подкидной дурак</b></div><div class="room-chip">Комната <strong>${state.roomCode}</strong></div><button class="icon-button copy-code" type="button" aria-label="Копировать код">⧉</button></header>
+    <div class="game-content">
     <section class="table-layout">
       <div class="opponents">${playerMarkup}</div>
       <div class="middle-area">
@@ -234,7 +331,10 @@ function renderGame() {
         <p class="hint">Выберите карту. Для отбоя сначала выберите свою карту, затем карту атаки на столе.</p>
       </section>
     </section>
+    ${renderChatPanel()}
+    </div>
   </main>`;
+  bindChatPanel(chatDraft);
 
   app.querySelectorAll('[data-card]').forEach((button) => button.addEventListener('click', () => {
     selectedCardId = button.dataset.card;
