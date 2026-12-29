@@ -400,8 +400,10 @@ function renderGame() {
     try { await navigator.clipboard.writeText(state.roomCode); showNotice('Код скопирован'); }
     catch { showNotice(`Код комнаты: ${state.roomCode}`); }
   });
-  app.querySelector('.leave-room')?.addEventListener('click', leaveRoom);
-
+  // app.querySelector('.leave-room')?.addEventListener('click', leaveRoom);
+  app.querySelectorAll('.leave-room').forEach((button) => {
+    button.addEventListener('click', leaveRoom);
+  });
   const attackButton = app.querySelector('.attack-action, .throw-action');
   if (attackButton) attackButton.disabled = !selectedCardId;
   const selectedIsValidThrow = selectedCardId && game.hand.some((card) => card.id === selectedCardId && game.table.some((pair) => pair.attack.rank === card.rank || pair.defense?.rank === card.rank));
